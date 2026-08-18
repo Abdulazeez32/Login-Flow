@@ -1,0 +1,82 @@
+body {
+  margin: 0;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  background: linear-gradient(135deg, #71b7e6, #9b59b6);
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+h2 {
+  text-align: center;
+  color: #1976d2;
+  margin-bottom: 20px;
+}
+.login-container {
+  width: 400px;
+  background: #ffffff;
+  padding: 40px 30px;
+  border-radius: 15px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+}
+
+.login-container h2 {
+  text-align: center;
+  margin-bottom: 30px;
+  color: #333;
+  font-size: 28px;
+}
+
+.MuiTextField-root {
+  margin-bottom: 20px;
+}
+
+.btn-group {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 15px;
+}
+
+.btn-group button {
+  width: 48%;
+}
+
+.after-login {
+  text-align: center;
+}
+
+.after-login p {
+  font-size: 18px;
+  color: #555;
+  margin-bottom: 20px;
+}
+
+.MuiDialog-paper {
+  padding: 30px;
+  border-radius: 15px;
+}
+
+.MuiDialogTitle-root {
+  font-size: 22px;
+  font-weight: bold;
+  color: #333;
+  text-align: center;
+}
+
+.MuiDialogContent-root p {
+  font-size: 16px;
+  color: #444;
+  margin: 5px 0;
+}
+
+.MuiButton-root {
+  text-transform: none;
+  font-weight: bold;
+}
+.MuiTextField-root {
+  margin-bottom: 20px; 
+}
+.MuiTextField-root {
+  margin-top: 12px;   
+  margin-bottom: 20px; 
+}

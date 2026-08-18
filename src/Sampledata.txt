@@ -1,0 +1,1408 @@
+import { useState } from "react";
+import { TextField, Button, Dialog, DialogTitle, DialogContent, DialogActions, MenuItem } from "@mui/material";
+
+import { useDispatch, useSelector } from "react-redux";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useForm, Controller } from "react-hook-form";
+import { loginSuccess, logout } from "../features/authSlice";
+import { fetchUsers, createUser, updateUser } from "../api/userApi";
+import { loginValidation, registerValidation } from "../Validation/authValidation";
+import "../index.css";
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+export default function LoginPage() {
+
+  const dispatch = useDispatch();
+  const queryClient = useQueryClient();
+  const { user } = useSelector((state) => state.auth);
+
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [viewOpen, setViewOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [manageRolesOpen, setManageRolesOpen] = useState(false);
+  const [userRoles, setUserRoles] = useState({}); 
+  const {
+    handleSubmit: loginSubmit,
+    control: loginControl,
+    reset: resetLogin
+  } = useForm();
+
+  const {
+    handleSubmit: registerSubmit,
+    control: registerControl,
+    reset: resetRegister
+  } = useForm({
+    defaultValues: { role: "user" }
+  });
+
+  const {
+    handleSubmit: editSubmit,
+    control: editControl,
+    reset: resetEdit
+  } = useForm();
+  const { data: users = [] } = useQuery({
+    queryKey: ["users"],
+    queryFn: fetchUsers
+  });
+  const createMutation = useMutation({
+    mutationFn: createUser,
+    onSuccess: () => {
+      queryClient.invalidateQueries(["users"]);
+      toast.success("User added successfully");
+      setRegisterOpen(false);
+      resetRegister();
+    }
+  });
+  const updateMutation = useMutation({
+  mutationFn: updateUser,
+  onSuccess: (updatedUser) => {
+    queryClient.invalidateQueries(["users"]);  
+    if (user?.id === updatedUser.id) {
+      dispatch(loginSuccess(updatedUser));
+    }
+    toast.success(`${updatedUser.username} Changes updated`);
+    setManageRolesOpen(false);
+  }
+});
+  
+
+
+  const onLogin = (data) => {
+    const foundUser = users.find(
+      (u) => u.username === data.username && u.password === data.password
+    );
+
+    if (!foundUser) {
+      toast.error("Invalid username or password");
+      return;
+    }
+    if (data.confirmpassword && data.password !== data.confirmpassword) {
+      toast.error("Confirm password did not match");
+      return;
+    }
+   
+    dispatch(loginSuccess(foundUser));
+    resetLogin();
+
+    toast.success(`Welcome ${foundUser.username}`);
+  };
+  const onRegister = (data) => {
+
+    if (user?.role !== "admin") {
+      toast.error("Only admin can add users");
+      return;
+    }
+    createMutation.mutate(data);
+  };
+  
+  const onUpdate = (data) => {
+
+    updateMutation.mutate({
+      id: user.id,
+      ...data
+    });
+  };
+  const openEdit = () => {
+    resetEdit(user);
+   
+      setEditOpen(true)
+  
+  };
+  const resetForm = () => {
+
+    resetRegister({
+      username: "",
+      password: "",
+      email: "",
+      phone: "",
+      address: "",
+      role: "user"
+    });
+  };
+  const exitRegister = () => {
+
+    setRegisterOpen(false);
+
+    resetForm();
+  };
+  const handleLogout = () => {
+    dispatch(logout());
+    toast.info("Logged out");
+  };
+  return (
+
+    <div className="login-container">
+      <ToastContainer autoClose={1500} position="top-right" />
+      <h2>Login Page</h2>
+      {!user ? (
+        <>
+          <div className="text">
+            <Controller
+              name="username"
+              control={loginControl}
+              rules={loginValidation.username}
+              render={({ field, fieldState }) => (
+                <TextField
+                  label="Username"
+                  margin="normal"
+                  fullWidth
+                  {...field}
+                  error={!!fieldState.error}
+                  helperText={fieldState.error?.message}
+                />
+              )}
+            />
+
+            <Controller
+              name="password"
+              control={loginControl}
+              rules={loginValidation.password}
+              render={({ field, fieldState }) => (
+                <TextField
+                  label="Password"
+                  type="password"
+                  margin="normal"
+                  fullWidth
+                  {...field}
+                  error={!!fieldState.error}
+                  helperText={fieldState.error?.message}
+                />
+              )}
+            />
+            <Controller
+              name="confirmpassword"
+              control={loginControl}
+              rules={loginValidation.password}
+              render={({ field, fieldState }) => (
+                <TextField
+                  label="Confirm Password"
+                  type="password"
+                  margin="normal"
+                  fullWidth
+                  {...field}
+                  error={!!fieldState.error}
+                  helperText={fieldState.error?.message}
+                />
+              )}
+            />
+          </div>
+          <div className="btn-group">
+
+            <Button
+              variant="contained"
+              onClick={loginSubmit(onLogin)}>Login</Button>
+           
+          </div>
+        </>
+      ) : (
+        <div className="after-login">
+          <p> Welcome <strong>{user.username}</strong> ({user.role})</p>
+          <div className="btn-group">
+            <Button
+              variant="outlined"
+              onClick={() => setViewOpen(true)}
+            >
+              View My Data
+            </Button>
+
+            <Button
+              variant="outlined"
+              onClick={openEdit}
+            >
+              Edit My Data
+            </Button>
+
+            {user.role === "admin" && (
+              <Button
+                variant="contained"
+                onClick={() => setRegisterOpen(true)}
+              >
+                Add User
+              </Button>
+            )}
+            {user.role === "admin" && (
+  <Button variant="contained" onClick={() => setManageRolesOpen(true)}>
+    Manage Roles
+  </Button>
+)}
+
+            <Button
+              variant="outlined"
+              color="error"
+              onClick={handleLogout}
+            >
+              Logout
+            </Button>
+          </div>
+        </div>
+      )}
+      <Dialog open={registerOpen} onClose={exitRegister} fullWidth>
+        <DialogTitle>Add User</DialogTitle>
+        <DialogContent>
+          <Controller
+            name="role"
+            control={registerControl}
+            render={({ field }) => (
+              <TextField select fullWidth margin="normal" {...field}>
+                <MenuItem value="user">User</MenuItem>
+                <MenuItem value="admin">Admin</MenuItem>
+              </TextField>
+            )}
+          />
+
+          {["username", "password", "email", "phone", "address"].map((field) => (
+
+            <Controller
+              key={field}
+              name={field}
+              control={registerControl}
+              rules={registerValidation[field]}
+              render={({ field: input, fieldState }) => (
+
+                <TextField
+                  label={field}
+                  margin="normal"
+                  fullWidth
+                  type={field === "password" ? "password" : "text"}
+                  {...input}
+                  error={!!fieldState.error}
+                  helperText={fieldState.error?.message}
+                />
+              )}
+            />
+
+          ))}
+
+        </DialogContent>
+
+        <DialogActions>
+
+          <Button onClick={registerSubmit(onRegister)}>
+            Submit
+          </Button>
+
+          <Button onClick={resetForm}>
+            Reset
+          </Button>
+
+          <Button onClick={exitRegister}>
+            Cancel
+          </Button>
+
+        </DialogActions>
+
+      </Dialog>
+
+      {user?.role === "admin" && (
+<Dialog open={manageRolesOpen} onClose={() => setManageRolesOpen(false)} fullWidth>
+  <DialogTitle>Manage User Roles</DialogTitle>
+  <DialogContent>
+    {users.map(u => (
+      <div key={u.id} style={{ display: "flex", gap: "10px", alignItems: "center", marginBottom: "10px" }}>
+        <TextField value={u.username} label="Username" disabled fullWidth />
+
+        <TextField
+          select
+          fullWidth
+          value={userRoles[u.id] || u.role}
+          onChange={(e) =>
+            setUserRoles(prev => ({ ...prev, [u.id]: e.target.value }))
+          }
+        >
+          <MenuItem value="user">User</MenuItem>
+          <MenuItem value="admin">Admin</MenuItem>
+        </TextField>
+
+        <Button
+  variant="contained"
+  disabled={user.role !== "admin"}
+  onClick={() => {
+    if (user.role !== "admin") {
+      toast.error("Only admin can change roles");
+      return;
+    }
+
+    updateMutation.mutate({
+      id: u.id,
+      ...u,
+      role: userRoles[u.id] || u.role
+    });
+  }}
+>
+  Update
+</Button>
+      </div>
+    ))}
+  </DialogContent>
+  <DialogActions>
+    <Button onClick={() => setManageRolesOpen(false)}>Close</Button>
+  </DialogActions>
+</Dialog>)}
+  
+
+      <Dialog open={registerOpen} onClose={exitRegister} fullWidth>
+
+        <DialogTitle>Add User</DialogTitle>
+
+        <DialogContent>
+
+          <Controller
+            name="role"
+            control={registerControl}
+            render={({ field }) => (
+              <TextField select fullWidth margin="normal" {...field}>
+                <MenuItem value="user">User</MenuItem>
+                <MenuItem value="admin">Admin</MenuItem>
+              </TextField>
+            )}
+          />
+
+          {["username", "password", "email", "phone", "address"].map((field) => (
+
+            <Controller
+              key={field}
+              name={field}
+              control={registerControl}
+              rules={registerValidation[field]}
+              render={({ field: input, fieldState }) => (
+
+                <TextField
+                  label={field}
+                  margin="normal"
+                  fullWidth
+                  type={field === "password" ? "password" : "text"}
+                  {...input}
+                  error={!!fieldState.error}
+                  helperText={fieldState.error?.message}
+                />
+              )}
+            />
+
+          ))}
+
+        </DialogContent>
+
+        <DialogActions>
+
+          <Button onClick={registerSubmit(onRegister)}>
+            Submit
+          </Button>
+
+          <Button onClick={resetForm}>
+            Reset
+          </Button>
+
+          <Button onClick={exitRegister}>
+            Cancel
+          </Button>
+
+        </DialogActions>
+
+      </Dialog>
+      <Dialog open={viewOpen} onClose={() => setViewOpen(false)} fullWidth>
+        <DialogTitle>User Info</DialogTitle>
+        <DialogContent>
+          {user && (
+            <div style={{ lineHeight: "2" }}>
+              <p><b>Role:</b> {user.role}</p>
+              <p><b>Username:</b> {user.username}</p>
+              <p><b>Password:</b> {user.password}</p>
+              <p><b>Email:</b> {user.email}</p>
+              <p><b>Phone:</b> {user.phone}</p>
+              <p><b>Address:</b> {user.address}</p>
+              
+            </div>
+          )}
+        </DialogContent>
+
+        <DialogActions>
+
+          <Button onClick={() => setViewOpen(false)}>
+            Back
+          </Button>
+        </DialogActions>
+      </Dialog>
+      <Dialog open={editOpen} onClose={() => setEditOpen(false)} fullWidth>
+
+        <DialogTitle>Edit Profile</DialogTitle>
+
+        <DialogContent>
+
+          {["username","password", "email", "phone", "address"].map((field) => (
+
+            <Controller
+              key={field}
+              name={field}
+              control={editControl}
+              render={({ field: input }) => (
+
+                <TextField
+                  label={field}
+                  margin="normal"
+                  fullWidth
+                  {...input}
+                />
+
+              )}
+            />
+
+          ))}
+
+        </DialogContent>
+
+        <DialogActions>
+
+          <Button
+            variant="contained"
+            onClick={editSubmit(onUpdate)}
+          >
+            Update
+          </Button>
+
+          <Button onClick={() => setEditOpen(false)}>
+            Back
+          </Button>
+
+        </DialogActions>
+
+      </Dialog>
+
+    </div>
+  );
+}
+
+
+
+
+
+
+
+
+
+
+   <Link to="/">Home</Link>
+      <Link to="/adduser">Add User</Link>
+       <Link to="/roles">Roles</Link>
+        <Link to="/view">View Data</Link>
+         <Link to="/update">Edit Bio-Data</Link>
+
+ <Routes>
+
+        <Route path="/" element={<LoginPage />} />
+<Route path="/roles" element={<ManageRoles />} />
+<Route path="/view" element={<ProfilePage />} />
+<Route path="/update" element={<EditProfile />} />
+        <Route path="/adduser" element={<Addusers />} />
+
+      </Routes>
+
+
+
+
+
+
+
+
+
+
+
+
+        import { useState } from "react";
+import {
+  TextField,
+  Button,
+  MenuItem,
+  Tabs,
+  Tab,
+  Box
+} from "@mui/material";
+
+import { useDispatch, useSelector } from "react-redux";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useForm, Controller } from "react-hook-form";
+
+import { loginSuccess, logout } from "../features/authSlice";
+import { fetchUsers, createUser, updateUser } from "../api/userApi";
+import { loginValidation, registerValidation } from "../Validation/authValidation";
+
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import "../index.css";
+
+export default function LoginPage() {
+
+  const dispatch = useDispatch();
+  const queryClient = useQueryClient();
+  const { user } = useSelector((state) => state.auth);
+
+  const [tabIndex, setTabIndex] = useState(0);
+  const [showRegister, setShowRegister] = useState(false);
+  const [userRoles, setUserRoles] = useState({});
+
+  const { handleSubmit: loginSubmit, control: loginControl, reset: resetLogin } = useForm();
+
+  const { handleSubmit: registerSubmit, control: registerControl, reset: resetRegister } = useForm({
+    defaultValues: { role: "user" }
+  });
+
+  const { handleSubmit: editSubmit, control: editControl, reset: resetEdit } = useForm();
+
+  const { data: users = [] } = useQuery({
+    queryKey: ["users"],
+    queryFn: fetchUsers
+  });
+
+  const createMutation = useMutation({
+    mutationFn: createUser,
+    onSuccess: () => {
+      queryClient.invalidateQueries(["users"]);
+      toast.success("User added successfully");
+      resetRegister();
+      setShowRegister(false);
+    }
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: updateUser,
+    onSuccess: (updatedUser) => {
+      queryClient.invalidateQueries(["users"]);
+
+      if (user?.id === updatedUser.id) {
+        dispatch(loginSuccess(updatedUser));
+      }
+
+      toast.success("User updated");
+    }
+  });
+
+  const onLogin = (data) => {
+
+    const foundUser = users.find(
+      u => u.username === data.username && u.password === data.password
+    );
+
+    if (!foundUser) {
+      toast.error("Invalid username or password");
+      return;
+    }
+
+    dispatch(loginSuccess(foundUser));
+    resetLogin();
+    resetEdit(foundUser);
+
+    toast.success(`Welcome ${foundUser.username}`);
+  };
+
+  const onRegister = (data) => {
+
+  const newAdmin = {
+    ...data,
+    role: "admin"
+  };
+
+  createMutation.mutate(newAdmin);
+};
+  const onUpdate = (data) => {
+    updateMutation.mutate({
+      id: user.id,
+      ...data
+    });
+  };
+
+  const handleLogout = () => {
+    dispatch(logout());
+    toast.info("Logged out");
+    setTabIndex(0);
+  };
+
+  return (
+
+    <div className="login-container">
+
+      <ToastContainer autoClose={1500} position="top-right" />
+
+      <h2>User Management</h2>
+
+      {/* Tabs */}
+
+      {user && (
+
+        <Tabs
+          value={tabIndex}
+          onChange={(e, val) => setTabIndex(val)}
+          centered
+        >
+
+          <Tab label="View Profile" />
+          <Tab label="Edit Profile" />
+
+          {user?.role === "admin" && <Tab label="Manage Users" />}
+
+        </Tabs>
+
+      )}
+
+      <Box sx={{ mt: 3 }}>
+
+        {/* LOGIN PAGE */}
+
+        {!user && !showRegister && (
+
+<Box>
+
+<h3>Login</h3>
+
+<form>
+
+<Controller
+ name="username"
+ control={loginControl}
+ rules={loginValidation.username}
+ render={({ field, fieldState }) => (
+  <TextField
+   label="Username"
+   margin="normal"
+   fullWidth
+   {...field}
+   error={!!fieldState.error}
+   helperText={fieldState.error?.message}
+  />
+ )}
+/>
+
+<Controller
+ name="password"
+ control={loginControl}
+ rules={loginValidation.password}
+ render={({ field, fieldState }) => (
+  <TextField
+   label="Password"
+   type="password"
+   margin="normal"
+   fullWidth
+   {...field}
+   error={!!fieldState.error}
+   helperText={fieldState.error?.message}
+  />
+ )}
+/>
+
+<Button
+ variant="contained"
+ sx={{ mt:2 }}
+ onClick={loginSubmit(onLogin)}
+>
+Login
+</Button>
+
+<Button
+ variant="outlined"
+ sx={{ mt:2, ml:2 }}
+ onClick={() => setShowRegister(true)}
+>
+Register
+</Button>
+
+</form>
+
+</Box>
+
+)}
+
+            {/* REGISTER FORM */}
+
+            {!user && showRegister && (
+
+<Box>
+
+<h3>Register Admin</h3>
+
+<form>
+
+{["username","password","email","phone","address"].map((field) => (
+
+<Controller
+ key={field}
+ name={field}
+ control={registerControl}
+ rules={registerValidation[field]}
+ render={({ field: input, fieldState }) => (
+
+  <TextField
+   label={field}
+   margin="normal"
+   fullWidth
+   type={field === "password" ? "password" : "text"}
+   {...input}
+   error={!!fieldState.error}
+   helperText={fieldState.error?.message}
+  />
+
+ )}
+/>
+
+))}
+
+<Button
+ variant="contained"
+ sx={{ mt:2 }}
+ onClick={registerSubmit(onRegister)}
+>
+Register Admin
+</Button>
+
+<Button
+ sx={{ mt:2, ml:2 }}
+ onClick={() => setShowRegister(false)}
+>
+Back to Login
+</Button>
+
+</form>
+
+</Box>
+
+)}
+
+        {/* VIEW PROFILE */}
+
+        {user && tabIndex === 0 && (
+
+          <Box sx={{ lineHeight: 2 }}>
+
+            <p><b>Role:</b> {user.role}</p>
+            <p><b>Username:</b> {user.username}</p>
+            <p><b>Password:</b> {user.password}</p>
+            <p><b>Email:</b> {user.email}</p>
+            <p><b>Phone:</b> {user.phone}</p>
+            <p><b>Address:</b> {user.address}</p>
+
+            <Button
+              variant="outlined"
+              color="error"
+              onClick={handleLogout}
+            >
+              Logout
+            </Button>
+
+          </Box>
+        )}
+
+        {/* EDIT PROFILE */}
+
+        {user && tabIndex === 1 && (
+
+          <form>
+
+            {["username", "password", "email", "phone", "address"].map((field) => (
+
+              <Controller
+                key={field}
+                name={field}
+                control={editControl}
+                render={({ field: input }) => (
+
+                  <TextField
+                    label={field}
+                    margin="normal"
+                    fullWidth
+                    {...input}
+                  />
+
+                )}
+              />
+
+            ))}
+
+            <Button
+              variant="contained"
+              sx={{ mt: 2 }}
+              onClick={editSubmit(onUpdate)}
+            >
+              Update
+            </Button>
+
+          </form>
+        )}
+
+        {/* MANAGE USERS */}
+
+        {user?.role === "admin" && tabIndex === 2 && (
+
+          <Box>
+
+            {users.map((u) => (
+
+              <Box
+                key={u.id}
+                sx={{
+                  display: "flex",
+                  gap: 1,
+                  mb: 1,
+                  alignItems: "center"
+                }}
+              >
+
+                <TextField
+                  value={u.username}
+                  label="Username"
+                  disabled
+                  fullWidth
+                />
+
+                <TextField
+                  select
+                  fullWidth
+                  value={userRoles[u.id] || u.role}
+                  onChange={(e) =>
+                    setUserRoles(prev => ({
+                      ...prev,
+                      [u.id]: e.target.value
+                    }))
+                  }
+                >
+
+                  <MenuItem value="user">User</MenuItem>
+                  <MenuItem value="admin">Admin</MenuItem>
+
+                </TextField>
+
+                <Button
+                  variant="contained"
+                  onClick={() =>
+                    updateMutation.mutate({
+                      id: u.id,
+                      ...u,
+                      role: userRoles[u.id] || u.role
+                    })
+                  }
+                >
+                  Update
+                </Button>
+
+              </Box>
+            ))}
+
+          </Box>
+
+        )}
+
+      </Box>
+
+    </div>
+  );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+{user && tabIndex===1 && (
+
+          <form>
+
+            {["username","password","email","phone","address"].map(field=>(
+              <Controller
+                key={field}
+                name={field}
+                control={editControl}
+                render={({field:input})=>(
+                  <TextField
+                    label={field}
+                    fullWidth
+                    margin="normal"
+                    {...input}
+                  />
+                )}
+              />
+            ))}
+
+            <Button variant="contained" onClick={editSubmit(data=>{
+              updateMutation.mutate({id:user.id,...data})
+            })}>
+              Update
+            </Button>
+
+          </form>
+
+        )}
+
+        {/* ADMIN PANEL */}
+
+        {user?.role==="admin" && tabIndex===2 && (
+
+
+
+
+
+
+
+
+
+   
+   import { useState } from "react";
+import {
+  TextField,
+  Button,
+  MenuItem,
+  Tabs,
+  Tab,
+  Box
+} from "@mui/material";
+
+import { useDispatch, useSelector } from "react-redux";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useForm, Controller } from "react-hook-form";
+
+import { loginSuccess, logout } from "../features/authSlice";
+import { fetchUsers, createUser, updateUser } from "../api/userApi";
+import { loginValidation, registerValidation, addValidation } from "../Validation/authValidation";
+
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import "../index.css";
+
+export default function LoginPage() {
+
+  const dispatch = useDispatch();
+  const queryClient = useQueryClient();
+  const { user } = useSelector((state) => state.auth);
+
+  const [tabIndex, setTabIndex] = useState(0);
+  const [showRegister, setShowRegister] = useState(false);
+  const [userRoles, setUserRoles] = useState({});
+ 
+
+  const { handleSubmit: loginSubmit, control: loginControl, reset: resetLogin } = useForm();
+
+  const { handleSubmit: registerSubmit, control: registerControl, reset: resetRegister } = useForm({
+    defaultValues: { role: "user" }
+  });
+
+  const { handleSubmit: editSubmit, control: editControl, reset: resetEdit } = useForm();
+
+  const { data: users = [] } = useQuery({
+    queryKey: ["users"],
+    queryFn: fetchUsers
+  });
+
+  const createMutation = useMutation({
+    mutationFn: createUser,
+    onSuccess: () => {
+      queryClient.invalidateQueries(["users"]);
+      toast.success("User added successfully");
+      resetRegister();
+      resetUser();
+      setShowRegister(false);
+    }
+    
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: updateUser,
+    onSuccess: (updatedUser) => {
+      queryClient.invalidateQueries(["users"]);
+
+      if (user?.id === updatedUser.id) {
+        dispatch(loginSuccess(updatedUser));
+      }
+
+      toast.success("User updated");
+    }
+  });
+
+  const onLogin = (data) => {
+
+    const foundUser = users.find(
+      u => u.username === data.username && u.password === data.password
+    );
+
+    if (!foundUser) {
+      toast.error("Invalid username or password");
+      return;
+    }
+
+    dispatch(loginSuccess(foundUser));
+    resetLogin();
+    resetEdit(foundUser);
+
+    toast.success(`Welcome ${foundUser.username}`);
+  };
+
+  
+  const onRegister = (data) => {
+  const newAdmin = { ...data, role: "admin" };
+  createMutation.mutate(newAdmin, {
+    onSuccess: () => {
+      resetRegister(); // reset AFTER success
+      setShowRegister(false);
+    }
+  });
+};
+
+  const { handleSubmit: createUserSubmit, control: createUserControl, reset: resetUser } = useForm({
+  defaultValues: { username: "", password: "", email: "", phone: "", address: "" }
+});
+
+const onCreateUser = (data) => {
+  const newUser = { ...data, role: "user", createdBy: user.id };
+  createMutation.mutate(newUser, {
+    onSuccess: () => {
+      resetUser(); // reset AFTER success
+    }
+  });
+};
+  const onUpdate = (data) => {
+    updateMutation.mutate({
+      id: user.id,
+      ...data
+    });
+  };
+
+  const handleLogout = () => {
+    dispatch(logout());
+    toast.info("Logged out");
+    setTabIndex(0);
+  };
+
+  return (
+
+    <div className="login-container">
+
+      <ToastContainer autoClose={1500} position="top-right" />
+
+      <h2>User Management</h2>
+
+      {/* Tabs */}
+
+      {user && (
+
+        <Tabs
+          value={tabIndex}
+          onChange={(e, val) => setTabIndex(val)}
+          centered
+        >
+
+          <Tab label="View Profile" />
+          <Tab label="Edit Profile" />
+
+          {user?.role === "admin" && <Tab label="Manage Users" />}
+
+        </Tabs>
+
+      )}
+
+      <Box sx={{ mt: 3 }}>
+
+        {/* LOGIN PAGE */}
+
+        {!user && !showRegister && (
+
+          <Box>
+
+            <h3>Login</h3>
+
+            <form>
+
+              <Controller
+                name="username"
+                control={loginControl}
+                rules={loginValidation.username}
+                render={({ field, fieldState }) => (
+                  <TextField
+                    label="Username"
+                    margin="normal"
+                    fullWidth
+                    {...field}
+                    error={!!fieldState.error}
+                    helperText={fieldState.error?.message}
+                  />
+                )}
+              />
+
+              <Controller
+                name="password"
+                control={loginControl}
+                rules={loginValidation.password}
+                render={({ field, fieldState }) => (
+                  <TextField
+                    label="Password"
+                    type="password"
+                    margin="normal"
+                    fullWidth
+                    {...field}
+                    error={!!fieldState.error}
+                    helperText={fieldState.error?.message}
+                  />
+                )}
+              />
+
+              <Button
+                variant="contained"
+                sx={{ mt: 2 }}
+                onClick={loginSubmit(onLogin)}
+              >
+                Login
+              </Button>
+
+              <Button
+                variant="outlined"
+                sx={{ mt: 2, ml: 2 }}
+                onClick={() => setShowRegister(true)}
+              >
+                Register
+              </Button>
+
+            </form>
+
+          </Box>
+
+        )}
+
+        {/* REGISTER FORM */}
+
+        {!user && showRegister && (
+
+          <Box>
+
+            <h3>Register Admin</h3>
+
+            <form>
+
+              {["username", "password", "email", "phone", "address"].map((field) => (
+
+                <Controller
+                  key={field}
+                  name={field}
+                  control={registerControl}
+                  rules={registerValidation[field]}
+                  render={({ field: input, fieldState }) => (
+
+                    <TextField
+                      label={field}
+                      margin="normal"
+                      fullWidth
+                      type={field === "password" ? "password" : "text"}
+                      {...input}
+                      error={!!fieldState.error}
+                      helperText={fieldState.error?.message}
+                    />
+
+                  )}
+                />
+
+              ))}
+
+              <Button
+                variant="contained"
+                sx={{ mt: 2 }}
+                onClick={registerSubmit(onRegister)}
+              >
+                Register Admin
+              </Button>
+
+              <Button
+                sx={{ mt: 2, ml: 2 }}
+                onClick={() => setShowRegister(false)}
+              >
+                Back to Login
+              </Button>
+
+            </form>
+
+          </Box>
+
+        )}
+
+        {/* VIEW PROFILE */}
+
+        {user && tabIndex === 0 && (
+
+          <Box sx={{ lineHeight: 2 }}>
+
+            <p><b>Role:</b> {user.role}</p>
+            <p><b>Username:</b> {user.username}</p>
+            <p><b>Password:</b> {user.password}</p>
+            <p><b>Email:</b> {user.email}</p>
+            <p><b>Phone:</b> {user.phone}</p>
+            <p><b>Address:</b> {user.address}</p>
+
+            <Button
+              variant="outlined"
+              color="error"
+              onClick={handleLogout}
+            >
+              Logout
+            </Button>
+
+          </Box>
+        )}
+
+        {/* EDIT PROFILE */}
+
+        {user && tabIndex === 1 && (
+
+          <form>
+
+            {["username", "password", "email", "phone", "address"].map((field) => (
+
+              <Controller
+                key={field}
+                name={field}
+                control={editControl}
+                render={({ field: input }) => (
+
+                  <TextField
+                    label={field}
+                    margin="normal"
+                    fullWidth
+                    {...input}
+                  />
+
+                )}
+              />
+
+            ))}
+
+            <Button
+              variant="contained"
+              sx={{ mt: 2 }}
+              onClick={editSubmit(onUpdate)}
+            >
+              Update
+            </Button>
+
+          </form>
+        )}
+
+        {/* MANAGE USERS */}
+
+
+
+        {/* MANAGE USERS */}
+        {user?.role === "admin" && tabIndex === 2 && (
+          <Box>
+            <h3>My Users</h3>
+
+            {/* Filter users created by this admin */}
+            {users.filter(u => u.createdBy === user.id).length === 0 ? (
+              <p>No users created by you</p>
+            ) : (
+              users
+                .filter(u => u.createdBy === user.id)
+                .map(u => (
+                  <Box
+                    key={u.id}
+                    sx={{
+                      display: "flex",
+                      gap: 1,
+                      mb: 1,
+                      alignItems: "center"
+                    }}
+                  >
+                    <TextField
+                      value={u.username}
+                      label="Username"
+                      disabled
+                      fullWidth
+                    />
+                    <TextField
+                      value={u.role}
+                      label="Role"
+                      disabled
+                      fullWidth
+                    />
+
+                  </Box>
+                ))
+            )}
+          </Box>
+        )}
+        {/* ADD USER (Admin Only) */}
+        {user?.role === "admin" && tabIndex === 2 && (
+          <Box>
+            <h3>Add User</h3>
+            <form>
+              {["username", "password", "email", "phone", "address"].map(field => (
+                <Controller
+                  key={field}
+                  name={field}
+                  control={createUserControl}
+                  rules={addValidation[field]}
+                  
+                    render={({ field: input, fieldState })=>(
+                    <TextField
+                      label={field}
+                      margin="normal"
+                      fullWidth
+                      {...input}
+                      error={!!fieldState.error}
+                      helperText={fieldState.error?.message}
+                    />
+                  )}
+                />
+              ))}
+              <Button variant="contained" sx={{ mt: 2 }} onClick={createUserSubmit(onCreateUser)}>
+                Add User
+              </Button>
+               <Button
+              variant="contained"
+              sx={{ mt: 2 }}
+              color="error"
+              onClick={handleLogout}
+            >
+              Logout
+            </Button>
+
+            </form>
+          </Box>
+        )}
+
+        {/* MY USERS (Admin Only) */}
+        {user?.role === "admin" && tabIndex === 3 && (
+          <Box sx={{ mt: 3 }}>
+            <h3>My Users</h3>
+            {myUsers.length === 0 && <p>No users created by you</p>}
+            {myUsers.map(u => (
+              <Box key={u.id} display="flex" gap={1} mb={2} alignItems="center">
+                <TextField value={u.username} label="Username" fullWidth disabled />
+                <TextField value={u.email} label="Email" fullWidth disabled />
+                <Button
+                  variant="contained"
+                  color="error"
+                  onClick={() => deleteMutation.mutate(u.id)}
+                >
+                  Delete
+                </Button>
+              </Box>
+            ))}
+          </Box>
+        )}
+
+      </Box>
+    </div>
+  );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,129 @@
+/* GLOBAL RESET */
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+}
+
+body{
+font-family: Arial, Helvetica, sans-serif;
+background:#f5f7fb;
+}
+
+/* MAIN BACKGROUND */
+
+.login-container{
+min-height:100vh;
+display:flex;
+justify-content:center;
+align-items:center;
+
+background: linear-gradient(135deg,#1e3c72,#2a5298);
+}
+
+/* MAIN CARD */
+
+.form-card{
+width:450px;
+background:white;
+padding:40px;
+border-radius:12px;
+
+box-shadow:0 10px 30px rgba(0,0,0,0.2);
+
+animation: fadeIn 0.4s ease-in-out;
+}
+
+/* TITLE */
+
+.form-card h2{
+text-align:center;
+margin-bottom:20px;
+color:#333;
+}
+
+.form-card h3{
+text-align:center;
+margin-bottom:10px;
+color:#444;
+}
+
+/* FORM */
+
+form{
+margin-top:10px;
+}
+
+.MuiTextField-root{
+margin-top:12px !important;
+}
+
+/* BUTTONS */
+
+button{
+border-radius:8px !important;
+font-weight:600 !important;
+}
+
+button:hover{
+transform:scale(1.02);
+transition:0.2s;
+}
+
+/* BUTTON GROUP */
+
+.button-group{
+display:flex;
+gap:15px;
+margin-top:20px;
+}
+
+/* PROFILE VIEW */
+
+.profile-box{
+background:#f8f9ff;
+padding:20px;
+border-radius:10px;
+line-height:1.8;
+margin-top:10px;
+}
+
+/* USER LIST */
+
+.user-card{
+display:flex;
+gap:10px;
+align-items:center;
+
+background:#f9f9f9;
+padding:12px;
+border-radius:8px;
+
+margin-top:10px;
+
+box-shadow:0 2px 6px rgba(0,0,0,0.08);
+}
+
+/* TABS */
+
+.MuiTabs-root{
+margin-top:10px;
+}
+
+.MuiTab-root{
+font-weight:600 !important;
+}
+
+/* ANIMATION */
+
+@keyframes fadeIn{
+from{
+opacity:0;
+transform:translateY(10px);
+}
+to{
+opacity:1;
+transform:translateY(0);
+}
+}
